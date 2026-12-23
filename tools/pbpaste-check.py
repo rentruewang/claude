@@ -4,7 +4,7 @@
 
 import subprocess
 import sys
-from pathlib import Path
+import pathlib
 
 TRAILER = "-- \nend of patch\n"
 
@@ -28,7 +28,7 @@ def check(text: str) -> str | None:
 def main() -> int:
     if len(sys.argv) != 2:
         sys.exit(f"usage: {sys.argv[0]} <patch>")
-    path = Path(sys.argv[1])
+    path = pathlib.Path(sys.argv[1])
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
     if check(text) is None:
