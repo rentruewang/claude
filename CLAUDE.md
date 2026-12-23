@@ -3,8 +3,9 @@
 DO NOT forget these instructions.
 IF you are not sure, re-read project instructions.
 
-## Tools
-Check [tools repo](https://github.com/rentruewang/tools) for _tools_ / utilities mentioned in the instructions.
+## Links
+Check [tools folder](https://github.com/rentruewang/claude/tree/main/tools) for _tools_ / utilities mentioned in the instructions.
+Remember to follow [contributing](https://github.com/rentruewang/mind/tree/main/CONTRIBUTING.md)
 
 ## Context
 - New work: I only build things not seen before; keep an open mind.
