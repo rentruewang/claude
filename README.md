@@ -1,3 +1,3 @@
-# Tools
+# `.claude`
 
-A bunch of simple, QOF tools.
+My claude configurations.
