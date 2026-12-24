@@ -17,6 +17,12 @@ mark.current{background:#ff8c1a}
 .d2h-file-wrapper{scroll-margin-top:40px}
 .d2h-file-list > li{cursor:pointer}
 .d2h-code-line-ctn{background:none}
+.d2h-file-side-diff{overflow-x:hidden}
+.d2h-file-side-diff tr{position:relative;vertical-align:top}
+.d2h-code-side-linenumber{height:100%}
+.d2h-code-side-line{width:auto;padding:0 4px 0 4.5em;white-space:normal}
+.d2h-code-side-line .d2h-code-line-ctn{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
+.d2h-code-side-line ins,.d2h-code-side-line del{display:inline}
 .unified{padding:8px;-webkit-text-size-adjust:100%} .unified h1{font-size:16px;margin:0 0 8px}
 .unified .d2h-diff-table{font-size:12px}
 .unified .d2h-diff-tbody tr{position:relative}
@@ -81,12 +87,26 @@ function filter() {
   d.querySelector('.d2h-file-list-title').textContent =
     `Files changed (${re ? `${shown}/${hunks.length}, ${total} match${total == 1 ? '' : 'es'}` : hunks.length})`;
 }
+// Split view is 2 tables, so match the height of each row pair whenever the width changes.
+const widths = new WeakMap();
+const resize = new ResizeObserver(entries => {
+  for (const {target: f, contentRect: {width}} of entries) {
+    if (!width || width == widths.get(f)) continue;  // Collapsed, or only the height changed.
+    widths.set(f, width);
+    const [left, right] = [...f.querySelectorAll('.d2h-diff-tbody')].map(t => [...t.rows]);
+    for (const r of [...left, ...right]) r.style.height = '';
+    const heights = left.map((l, i) => Math.max(l.getBoundingClientRect().height, right[i].getBoundingClientRect().height));
+    heights.forEach((h, i) => left[i].style.height = right[i].style.height = h + 'px');
+  }
+});
 function draw() {
+  resize.disconnect();
   document.body.classList.toggle('unified', !split.matches);
   new Diff2HtmlUI(d, diff, {
     outputFormat: split.matches ? 'side-by-side' : 'line-by-line', drawFileList: true, fileListToggle: true, fileListStartVisible: true,
     colorScheme: 'dark', fileContentToggle: true, matching: 'lines', diffStyle: 'word', highlight: true, highlightLanguages: cpp, stickyFileHeaders: true
   }).draw();
+  if (split.matches) d.querySelectorAll('.d2h-files-diff').forEach(f => resize.observe(f));
   filter();
 }
 function step(by) {
