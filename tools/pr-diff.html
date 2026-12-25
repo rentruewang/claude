@@ -1,8 +1,7 @@
 <!DOCTYPE html><html><head><meta charset=utf-8><title>__TITLE__</title>
 <meta name=viewport content="width=device-width, initial-scale=1">
 <link rel=stylesheet href="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/css/diff2html.min.css">
-<link rel=stylesheet href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
-<script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/js/diff2html-ui.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/js/diff2html-ui-base.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mark.js@8.11.1/dist/mark.min.js"></script>
 <style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:18px;margin:0 0 12px}
 #bar{position:sticky;top:0;z-index:2;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:2px;margin:0 0 12px;padding:2px 4px;background:#161b22;border:1px solid #30363d;border-radius:6px}
@@ -12,6 +11,7 @@
 #bar button[aria-pressed=true]{color:#e6edf3;background:#1f6feb66;border-color:#1f6feb}
 mark{background:#f2cc60;color:#0d1117}
 mark.current{background:#ff8c1a}
+mark span{color:inherit!important}
 .count{margin-left:8px;padding:0 6px;font-size:12px;color:#0d1117;background:#f2cc60;border-radius:8px}
 .d2h-file-header.d2h-sticky-header{top:40px}
 .d2h-file-wrapper{scroll-margin-top:40px}
@@ -39,7 +39,9 @@ mark.current{background:#ff8c1a}
 <button id=case title="Match case" aria-pressed=false>Aa</button><button id=word title="Match whole word" aria-pressed=false><u>ab</u></button><button id=regex title="Use regular expression" aria-pressed=false>.*</button></div><div id=d></div>
 <script>
 const diff = __DIFF__;
-const cpp = new Map('h cc cxx hh hxx ipp tpp inl cu cuh cppm ixx'.split(' ').map(e => [e, 'cpp']));
+// Extensions that shiki does not know.
+const langs = Object.fromEntries(Object.entries({cpp: 'h cc cxx hh hpp hxx ipp tpp inl cu cuh cppm ixx', ocaml: 'ml mli'})
+  .flatMap(([lang, exts]) => exts.split(' ').map(e => [e, lang])));
 const split = matchMedia('(min-aspect-ratio: 1/1)');
 // Lines per file, without the +/- prefix.
 const hunks = diff.split(/^(?=diff --git )/m).filter(f => f.startsWith('diff --git '))
@@ -62,7 +64,7 @@ function filter() {
   const rows = d.querySelectorAll('.d2h-file-list > li');
   let shown = 0, total = 0;
   matches = []; current = null;
-  new Mark(d).unmark();
+  new Mark(d).unmark({element: 'mark'});  // Keep the colors.
   d.querySelectorAll('.count').forEach(c => c.remove());
   d.querySelectorAll('.d2h-file-wrapper').forEach((e, i) => {
     const lines = [e.querySelector('.d2h-file-name').textContent, ...hunks[i]];
@@ -99,15 +101,56 @@ const resize = new ResizeObserver(entries => {
     heights.forEach((h, i) => left[i].style.height = right[i].style.height = h + 'px');
   }
 });
+const theme = 'github-dark-default';
+const shiki = import('https://cdn.jsdelivr.net/npm/shiki@3.13.0/+esm').then(async s => {
+  const github = (await s.bundledThemes[theme]()).default;
+  // The ocaml grammar tags comments as markdown separators, which are blue.
+  const gray = {scope: 'comment meta.separator.markdown', settings: {foreground: '#8b949e'}};
+  const themes = [{...github, tokenColors: [...github.tokenColors, gray]}];
+  return [s, await s.createHighlighter({themes, langs: [], engine: s.createJavaScriptRegexEngine({forgiving: true})})];
+});
+// Wrap the tokens in colored spans, the text stays the same.
+async function color() {
+  const [{bundledLanguages}, highlighter] = await shiki;
+  for (const file of d.querySelectorAll('.d2h-file-wrapper')) {
+    const ext = file.querySelector('.d2h-file-name').textContent.trim().split(/[./]/).at(-1).toLowerCase();
+    const lang = langs[ext] ?? ext;
+    if (!(lang in bundledLanguages)) continue;
+    await highlighter.loadLanguage(lang);
+    for (const table of file.querySelectorAll('.d2h-diff-tbody')) {
+      const hunks = [[]];
+      for (const row of table.rows) {
+        const line = row.querySelector('.d2h-code-line-ctn');
+        if (line) hunks.at(-1).push(line); else if (row.querySelector('.d2h-info')) hunks.push([]);
+      }
+      // Unified view mixes both versions, so color the new one, then the deleted lines from the old one.
+      const has = (l, c) => l.closest('td').classList.contains(c);
+      for (const lines of hunks) {
+        for (const [side, other] of [['d2h-ins', 'd2h-del'], ['d2h-del', 'd2h-ins']]) {
+          const code = lines.filter(l => !has(l, other));
+          const {tokens} = highlighter.codeToTokens(code.map(l => l.textContent).join('\n'), {lang, theme});
+          code.forEach((l, i) => {
+            if (side == 'd2h-del' && !has(l, side)) return;  // Already colored.
+            const start = tokens[i][0]?.offset;
+            const ranges = tokens[i].filter(t => t.content.trim())
+              .map(t => ({start: t.offset - start, length: t.content.length, color: t.color}));
+            new Mark(l).markRanges(ranges, {element: 'span', each: (e, r) => e.style.color = r.color});
+          });
+        }
+      }
+    }
+  }
+}
 function draw() {
   resize.disconnect();
   document.body.classList.toggle('unified', !split.matches);
   new Diff2HtmlUI(d, diff, {
     outputFormat: split.matches ? 'side-by-side' : 'line-by-line', drawFileList: true, fileListToggle: true, fileListStartVisible: true,
-    colorScheme: 'dark', fileContentToggle: true, matching: 'lines', diffStyle: 'word', highlight: true, highlightLanguages: cpp, stickyFileHeaders: true
+    colorScheme: 'dark', fileContentToggle: true, matching: 'lines', diffStyle: 'word', highlight: false, stickyFileHeaders: true
   }).draw();
   if (split.matches) d.querySelectorAll('.d2h-files-diff').forEach(f => resize.observe(f));
   filter();
+  color();
 }
 function step(by) {
   const shown = matches.filter(m => m[0].getClientRects().length);  // Not in collapsed files.

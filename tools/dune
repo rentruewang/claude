@@ -1,0 +1,13 @@
+(executables
+ (names pbpaste_check pr_diff)
+ (libraries cmdliner str unix yojson))
+
+; Embed the html, so that the executable works from anywhere.
+
+(rule
+ (with-stdout-to
+  template.ml
+  (progn
+   (echo "let html = {html|")
+   (cat pr-diff.html)
+   (echo "|html}\n"))))
