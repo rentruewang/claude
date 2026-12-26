@@ -1,4 +1,4 @@
-(* GitHub PR style view of a `git diff`, with diff2html. Split if the viewport is wider than tall, else unified.
+(* GitHub PR style view of a `git diff`, with diff2html. Split or unified, with a switch.
    Opens the browser if interactive, else prints the html.
 
    Usage:

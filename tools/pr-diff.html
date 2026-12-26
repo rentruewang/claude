@@ -3,7 +3,13 @@
 <link rel=stylesheet href="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/css/diff2html.min.css">
 <script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/js/diff2html-ui-base.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mark.js@8.11.1/dist/mark.min.js"></script>
-<style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:18px;margin:0 0 12px}
+<style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:18px;margin:0;min-width:0;overflow-wrap:anywhere}
+#top{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+#view{flex:none;display:flex;border:1px solid #30363d;border-radius:6px;background:#161b22}
+#top button{padding:4px 10px;font:12px system-ui,sans-serif;color:#8b949e;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
+#view button{margin:-1px}
+#top #copy{flex:none;margin-left:auto;background:#161b22;border-color:#30363d}
+#view button[aria-pressed=true]{color:#e6edf3;background:#0d1117;border-color:#8b949e}
 #bar{position:sticky;top:0;z-index:2;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:2px;margin:0 0 12px;padding:2px 4px;background:#161b22;border:1px solid #30363d;border-radius:6px}
 #bar.bad{border-color:#f85149}
 #q{flex:1;min-width:0;padding:6px;font-size:16px;color:inherit;background:none;border:0;outline:0}
@@ -15,34 +21,42 @@ mark span{color:inherit!important}
 .count{margin-left:8px;padding:0 6px;font-size:12px;color:#0d1117;background:#f2cc60;border-radius:8px}
 .d2h-file-header.d2h-sticky-header{top:40px}
 .d2h-file-wrapper{scroll-margin-top:40px}
+.d2h-file-name-wrapper{min-width:0}
 .d2h-file-list > li{cursor:pointer}
-.d2h-code-line-ctn{background:none}
-.d2h-file-side-diff{overflow-x:hidden}
-.d2h-file-side-diff tr{position:relative;vertical-align:top}
-.d2h-code-side-linenumber{height:100%}
-.d2h-code-side-line{width:auto;padding:0 4px 0 4.5em;white-space:normal}
-.d2h-code-side-line .d2h-code-line-ctn{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
-.d2h-code-side-line ins,.d2h-code-side-line del{display:inline}
-.unified{padding:8px;-webkit-text-size-adjust:100%} .unified h1{font-size:16px;margin:0 0 8px}
-.unified .d2h-diff-table{font-size:12px}
-.unified .d2h-diff-tbody tr{position:relative}
-.unified .d2h-code-linenumber{display:flex;direction:ltr;width:6.4em;height:100%;padding:0;box-sizing:border-box}
-.unified .line-num1,.unified .line-num2{width:50%;padding:0 3px;box-sizing:border-box;text-align:right}
-.unified .d2h-code-line{width:auto;padding:0 4px 0 6.8em;white-space:normal}
-.unified .d2h-code-line-ctn{display:inline;white-space:pre-wrap;overflow-wrap:anywhere}
-.unified .d2h-file-header{height:auto;padding:4px 8px}
-.unified .d2h-file-name-wrapper{min-width:0;font-size:13px}
-.unified .d2h-file-name{white-space:normal;overflow-wrap:anywhere}
-.unified .d2h-file-collapse{flex:none;font-size:12px;padding:2px 6px}
-.unified .d2h-code-line ins,.unified .d2h-code-line del{display:inline}</style>
-</head><body><h1>__TITLE__</h1><div id=bar><input id=q type=search placeholder="Filter files by name or diff text">
+/* Rows, same in both views: line numbers on the left, long lines wrap. */
+.d2h-diff-tbody tr{position:relative}
+.d2h-code-linenumber,.d2h-code-side-linenumber{height:100%}
+.d2h-code-line,.d2h-code-side-line{width:auto;white-space:normal}
+.d2h-code-line-ctn{display:inline;background:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.d2h-diff-tbody ins,.d2h-diff-tbody del{display:inline}
+.d2h-info{overflow-wrap:anywhere}
+/* Unified: 2 line numbers. */
+.d2h-code-linenumber{display:flex;direction:ltr;width:6.4em;padding:0}
+.line-num1,.line-num2{width:50%;padding:0 3px;box-sizing:border-box;text-align:right}
+.d2h-code-line{padding:0 4px 0 6.8em}
+/* Split: 2 tables in 1 grid, so the rows of both line up. */
+.d2h-code-side-line{padding:0 4px 0 4.5em}
+.d2h-files-diff{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense}
+.d2h-files-diff :is(.d2h-file-side-diff,.d2h-code-wrapper,table,tbody){display:contents}
+.d2h-files-diff tr{display:grid;grid-column:1;min-width:0}
+.d2h-file-side-diff + .d2h-file-side-diff tr{grid-column:2}
+/* Sizes only depend on the screen, not on the view. */
+body{-webkit-text-size-adjust:100%}
+@media (max-width:700px){
+body{padding:8px} h1{font-size:16px} #top{margin:0 0 8px}
+.d2h-diff-table{font-size:12px}
+.d2h-file-header{height:auto;padding:4px 8px}
+.d2h-file-name-wrapper{font-size:13px}
+.d2h-file-name{white-space:normal;overflow-wrap:anywhere}
+.d2h-file-collapse{flex:none;font-size:12px;padding:2px 6px}
+}</style>
+</head><body><div id=top><h1>__TITLE__</h1><div id=view><button id=unified>Unified</button><button id=split>Split</button></div><button id=copy>Copy patch</button></div><div id=bar><input id=q type=search placeholder="Filter files by name or diff text">
 <button id=case title="Match case" aria-pressed=false>Aa</button><button id=word title="Match whole word" aria-pressed=false><u>ab</u></button><button id=regex title="Use regular expression" aria-pressed=false>.*</button></div><div id=d></div>
 <script>
 const diff = __DIFF__;
 // Extensions that shiki does not know.
 const langs = Object.fromEntries(Object.entries({cpp: 'h cc cxx hh hpp hxx ipp tpp inl cu cuh cppm ixx', ocaml: 'ml mli'})
   .flatMap(([lang, exts]) => exts.split(' ').map(e => [e, lang])));
-const split = matchMedia('(min-aspect-ratio: 1/1)');
 // Lines per file, without the +/- prefix.
 const hunks = diff.split(/^(?=diff --git )/m).filter(f => f.startsWith('diff --git '))
   .map(f => f.split(/^(?=@@ )/m).slice(1).join('').split('\n').map(l => l.replace(/^[ +-]/, '')));
@@ -89,18 +103,6 @@ function filter() {
   d.querySelector('.d2h-file-list-title').textContent =
     `Files changed (${re ? `${shown}/${hunks.length}, ${total} match${total == 1 ? '' : 'es'}` : hunks.length})`;
 }
-// Split view is 2 tables, so match the height of each row pair whenever the width changes.
-const widths = new WeakMap();
-const resize = new ResizeObserver(entries => {
-  for (const {target: f, contentRect: {width}} of entries) {
-    if (!width || width == widths.get(f)) continue;  // Collapsed, or only the height changed.
-    widths.set(f, width);
-    const [left, right] = [...f.querySelectorAll('.d2h-diff-tbody')].map(t => [...t.rows]);
-    for (const r of [...left, ...right]) r.style.height = '';
-    const heights = left.map((l, i) => Math.max(l.getBoundingClientRect().height, right[i].getBoundingClientRect().height));
-    heights.forEach((h, i) => left[i].style.height = right[i].style.height = h + 'px');
-  }
-});
 const theme = 'github-dark-default';
 const shiki = import('https://cdn.jsdelivr.net/npm/shiki@3.13.0/+esm').then(async s => {
   const github = (await s.bundledThemes[theme]()).default;
@@ -142,13 +144,10 @@ async function color() {
   }
 }
 function draw() {
-  resize.disconnect();
-  document.body.classList.toggle('unified', !split.matches);
   new Diff2HtmlUI(d, diff, {
-    outputFormat: split.matches ? 'side-by-side' : 'line-by-line', drawFileList: true, fileListToggle: true, fileListStartVisible: true,
-    colorScheme: 'dark', fileContentToggle: true, matching: 'lines', diffStyle: 'word', highlight: false, stickyFileHeaders: true
+    outputFormat: on('split') ? 'side-by-side' : 'line-by-line', fileListStartVisible: true,
+    colorScheme: 'dark', matching: 'lines', highlight: false
   }).draw();
-  if (split.matches) d.querySelectorAll('.d2h-files-diff').forEach(f => resize.observe(f));
   filter();
   color();
 }
@@ -172,6 +171,25 @@ d.addEventListener('click', e => {
 });
 for (const b of $('bar').querySelectorAll('button'))
   b.onclick = () => { b.ariaPressed = !on(b.id); filter(); };
-split.addEventListener('change', draw);
-draw();
+// The trailer is from pbpaste_check, as pasting can drop the last newline.
+const patch = diff.replace(/\n*$/, '\n-- \nend of patch\n');
+$('copy').onclick = async () => {
+  let ok = true;
+  try { await navigator.clipboard.writeText(patch); } catch {
+    // Not allowed in some iframes.
+    const area = document.body.appendChild(document.createElement('textarea'));
+    area.value = patch;
+    area.select();
+    ok = document.execCommand('copy');
+    area.remove();
+  }
+  $('copy').textContent = ok ? 'Copied' : 'Failed';
+  setTimeout(() => $('copy').textContent = 'Copy patch', 1500);
+};
+function view(id) {
+  for (const b of $('view').children) b.ariaPressed = b.id == id;
+  draw();
+}
+for (const b of $('view').children) b.onclick = () => { if (!on(b.id)) view(b.id); };
+view(innerWidth < innerHeight ? 'unified' : 'split');  // Only the default, as a phone keyboard changes the height.
 </script></body></html>
