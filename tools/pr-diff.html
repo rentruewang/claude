@@ -3,8 +3,13 @@
 <link rel=stylesheet href="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/css/diff2html.min.css">
 <script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/js/diff2html-ui-base.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mark.js@8.11.1/dist/mark.min.js"></script>
-<style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:18px;margin:0;min-width:0;overflow-wrap:anywhere}
-#top{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+<style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:24px;margin:0 0 10px;overflow-wrap:anywhere}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
+#mode{flex:none;padding:3px 10px;font-size:12px;font-weight:600;border-radius:12px;color:#fff;background:#9e6a03}
+#mode.repo{background:#238636}
+#stats{min-width:0;overflow-wrap:anywhere;color:#8b949e}
+#stats .added{color:#3fb950}
+#stats .deleted{color:#f85149}
 #view{flex:none;display:flex;border:1px solid #30363d;border-radius:6px;background:#161b22}
 #top button{padding:4px 10px;font:12px system-ui,sans-serif;color:#8b949e;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
 #view button{margin:-1px}
@@ -40,26 +45,35 @@ mark span{color:inherit!important}
 .d2h-files-diff :is(.d2h-file-side-diff,.d2h-code-wrapper,table,tbody){display:contents}
 .d2h-files-diff tr{display:grid;grid-column:1;min-width:0}
 .d2h-file-side-diff + .d2h-file-side-diff tr{grid-column:2}
+/* Hidden lines, with a row to expand them. */
+.d2h-diff-tbody tr[hidden]{display:none}
+.d2h-files-diff tr.fold{grid-column:1/-1}
+.fold td{padding:4px 8px;color:#8b949e;background:#388bfd1a}
+.fold div{display:flex;align-items:center;gap:8px;font:12px system-ui,sans-serif}
+.fold button{padding:3px 8px;font:inherit;color:#58a6ff;background:none;border:1px solid #30363d;border-radius:6px;cursor:pointer}
 /* Sizes only depend on the screen, not on the view. */
 body{-webkit-text-size-adjust:100%}
 @media (max-width:700px){
-body{padding:8px} h1{font-size:16px} #top{margin:0 0 8px}
+body{padding:8px} h1{font-size:20px;margin:0 0 8px} #top{margin:0 0 8px}
 .d2h-diff-table{font-size:12px}
 .d2h-file-header{height:auto;padding:4px 8px}
 .d2h-file-name-wrapper{font-size:13px}
 .d2h-file-name{white-space:normal;overflow-wrap:anywhere}
 .d2h-file-collapse{flex:none;font-size:12px;padding:2px 6px}
 }</style>
-</head><body><div id=top><h1>__TITLE__</h1><div id=view><button id=unified>Unified</button><button id=split>Split</button></div><button id=copy>Copy patch</button></div><div id=bar><input id=q type=search placeholder="Filter files by name or diff text">
+</head><body><h1>__H1__</h1><div id=top><span id=mode></span><div id=stats></div><div id=view><button id=unified>Unified</button><button id=split>Split</button></div><button id=copy>Copy patch</button></div><div id=bar><input id=q type=search placeholder="Filter files by name or diff text">
 <button id=case title="Match case" aria-pressed=false>Aa</button><button id=word title="Match whole word" aria-pressed=false><u>ab</u></button><button id=regex title="Use regular expression" aria-pressed=false>.*</button></div><div id=d></div>
 <script>
-const diff = __DIFF__;
+const base = __BASE__;
+// Per file: `diff`, and `full` is the same with the entire file as context, null if git does not have it.
+const files = __FILES__;
+const diff = files.map(f => f.diff).join('');
 // Extensions that shiki does not know.
 const langs = Object.fromEntries(Object.entries({cpp: 'h cc cxx hh hpp hxx ipp tpp inl cu cuh cppm ixx', ocaml: 'ml mli'})
   .flatMap(([lang, exts]) => exts.split(' ').map(e => [e, lang])));
-// Lines per file, without the +/- prefix.
-const hunks = diff.split(/^(?=diff --git )/m).filter(f => f.startsWith('diff --git '))
-  .map(f => f.split(/^(?=@@ )/m).slice(1).join('').split('\n').map(l => l.replace(/^[ +-]/, '')));
+// Lines per file, without the +/- prefix. Expanded lines are added later.
+const hunks = files
+  .map(f => f.diff.split(/^(?=@@ )/m).slice(1).map(h => f.full ? h.replace(/^.*\n/, '') : h).join('').split('\n').map(l => l.replace(/^[ +-]/, '')));
 const $ = id => document.getElementById(id), on = id => $(id).ariaPressed == 'true';
 const q = $('q'), d = $('d');
 function query() {
@@ -143,11 +157,70 @@ async function color() {
     }
   }
 }
+const expanded = hunks.map(() => new Set());  // New line numbers per file, kept when the view changes.
+const CONTEXT = 3, STEP = 20;
+// Hide the lines far from changes, with a row to expand each gap.
+function fold(file, i) {
+  file.querySelectorAll('.fold').forEach(r => r.remove());
+  // Split view has 2 tables, the same row in both is the same line.
+  const tables = [...file.querySelectorAll('.d2h-diff-tbody')].map(t => [...t.rows]);
+  const rows = (tables.at(-1) ?? []).map((_, r) => tables.map(t => t[r]));
+  const changes = rows.flatMap((row, r) => row.some(e => e.querySelector('.d2h-ins, .d2h-del')) ? [r] : []);
+  if (!changes.length) return;
+  const near = new Set(changes.flatMap(r => Array.from({length: 2 * CONTEXT + 1}, (_, k) => r + k - CONTEXT)));
+  const number = row => +row.at(-1).querySelector('.line-num2, .d2h-code-side-linenumber').textContent;
+  const gaps = [];
+  rows.forEach((row, r) => {
+    const header = !!row[0].querySelector('.d2h-info'), hide = !header && !near.has(r) && !expanded[i].has(number(row));
+    row.forEach(e => e.hidden = header || hide);
+    if (!hide) return;
+    if (gaps.at(-1)?.at(-1) == r - 1) gaps.at(-1).push(r); else gaps.push([r]);
+  });
+  for (const gap of gaps) {
+    const line = rows[gap[0]][0].parentNode.insertBefore(document.createElement('tr'), rows[gap[0]][0]);
+    line.className = 'fold';
+    const box = line.appendChild(document.createElement('td')).appendChild(document.createElement('div'));
+    line.firstChild.colSpan = 2;
+    const button = (text, title, shown) => {
+      const b = box.appendChild(document.createElement('button'));
+      b.textContent = text;
+      b.title = title;
+      b.onclick = () => {
+        for (const r of shown) {
+          expanded[i].add(number(rows[r]));
+          hunks[i].push(rows[r].at(-1).querySelector('.d2h-code-line-ctn').textContent);
+        }
+        fold(file, i);
+        filter();
+      };
+    };
+    if (gap.length <= STEP) button(`↕ ${gap.length}`, 'Expand all', gap);
+    else {
+      if (gap[0] > changes[0]) button(`↓ ${STEP}`, 'Expand down', gap.slice(0, STEP));
+      if (gap[0] < changes.at(-1)) button(`↑ ${STEP}`, 'Expand up', gap.slice(-STEP));
+    }
+    box.append(`${gap.length} hidden line${gap.length == 1 ? '' : 's'}`);
+  }
+}
+function stats() {
+  const sum = c => [...d.querySelectorAll(`.d2h-file-list .${c}`)].reduce((n, e) => n + Math.abs(e.textContent), 0);
+  $('stats').innerHTML = `${hunks.length} file${hunks.length == 1 ? '' : 's'} changed
+    <span class=added>+${sum('d2h-lines-added')}</span> <span class=deleted>-${sum('d2h-lines-deleted')}</span>`;
+  const found = files.filter(f => f.full).length;
+  if (base) $('stats').append(` on ${base}`);
+  if (found && found < files.length) $('stats').append(`, ${found}/${files.length} can expand`);
+}
+const repo = files.every(f => f.full);
+$('mode').textContent = repo ? 'Repo mode' : 'Patch mode';
+$('mode').title = repo ? 'Git has all files, so they can expand' : 'Git does not have all files, so some cannot expand';
+$('mode').classList.toggle('repo', repo);
 function draw() {
-  new Diff2HtmlUI(d, diff, {
+  new Diff2HtmlUI(d, files.map(f => f.full ?? f.diff).join(''), {
     outputFormat: on('split') ? 'side-by-side' : 'line-by-line', fileListStartVisible: true,
     colorScheme: 'dark', matching: 'lines', highlight: false
   }).draw();
+  stats();
+  d.querySelectorAll('.d2h-file-wrapper').forEach((file, i) => { if (files[i].full) fold(file, i); });
   filter();
   color();
 }

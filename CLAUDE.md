@@ -54,8 +54,7 @@ Remember to follow [contributing](https://github.com/rentruewang/mind/tree/main/
 2. `git fetch --force`, even if you fetched (or failed) earlier. I often prompt right after pushing, so the remote is usually newer than you think.
 3. Diff against the fresh branch head.
 4. I apply with `pbpaste | git apply`; a `corrupt patch at <stdin>` error wastes a round trip. Ensure the final newline and check with `pbpaste` _tools_.
-5. Share BOTH the patch and the modified files, against branch head, so I can open them in the browser. Show diff stats so I can gauge size and location fast.
-6. Render it as PR diff for review, use the _tools_. I can do preliminary review inside Claude's interface first.
+5. Render it as PR diff for review, use the _tools_ (for stats / view). I can do preliminary review inside Claude's interface first.
 
 ## Running code
 - Missing features/packages: if you must run code the environment can't, use a venv with only the needed packages (speed). Prefer `pdm` for Python.
