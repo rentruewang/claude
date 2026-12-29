@@ -46,13 +46,13 @@ let split_files text =
 let context lines = "-U" ^ string_of_int lines
 let entire = context 1_000_000
 
-let from_git ~title ~base command rev =
+let from_git ~title ~base command rev : source =
   let diffs lines = git (command @ [ lines; rev; "--" ]) |> split_files in
   let file diff full = { diff; full = Some full } in
   { title; base; files = List.map2 file (diffs (context 3)) (diffs entire) }
 
 (* 3 dots: changes in head since it forked from base, like GitHub. *)
-let from_diff base head =
+let from_diff base head : source =
   let title = base ^ "..." ^ head in
   let fork = git_line [ "merge-base"; base; head ] in
   let hash = git_line [ "rev-parse"; "--short"; fork ] in

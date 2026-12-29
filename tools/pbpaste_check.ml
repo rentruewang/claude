@@ -9,8 +9,7 @@ let mangle text =
   |> Text.replace ~sub:"\u{a0}" ~by:" "
   |> String.split_on_char '\n'
   |> List.map (fun line -> Text.rstrip line)
-  |> String.concat "\n"
-  |> Text.rstrip
+  |> String.concat "\n" |> Text.rstrip
 
 (* `Error` has git's message for the pasted text, `Ok ()` if it parses. *)
 let check text =
