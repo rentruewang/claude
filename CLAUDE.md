@@ -15,6 +15,7 @@ Remember to follow [contributing](https://github.com/rentruewang/mind/tree/main/
 - Simple: Do the simplest things possible. Both for code / docs. More efficient overall.
 - Docs: Big chunks of documentation (e.g. README, class doc etc) should all run by me, because LLM's documentaion would often be verbose, yet, miss the point.
 - Design: Don't invent designs. Take my requirements literally, unless asked otherwise.
+- ASCII: Never use unicode, use ASCII. E.g. `-->`.
 
 ## Chat
 - Answer: fewest sentences possible. Simple, terse, direct; functional words, no pleasantries. Bad grammar OK if clear. (Efficiency; I sometimes read on mobile.)
@@ -26,6 +27,7 @@ Remember to follow [contributing](https://github.com/rentruewang/mind/tree/main/
 - Pause: if there isn't an only most obvious simplest way, pause and ask. Wrong guesses compound, cost time, labor, and performance. Better just ask.
 
 ## Workflow
+- Installation: Remember to update your package manager!
 - Code changes: when working on the repo, answer me first and wait for my EXPLICIT OK / GO before anything code-related. Wrong code is slow to generate and undo.
 - Project context: ask before changing project files/instructions. Minimal changes only. Commit only on my OK.
 - Sharing code: share the first version as soon as it's written, then update; tasks can run long.
