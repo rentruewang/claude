@@ -17,3 +17,5 @@ Project context lives externally in git repos,
 never modify claude's own project context,
 those are only files that I want you to read often and cached there, and secrets.
 Do not update it unless asked.
+
+When referring to github projects, `git clone` = `add_repo` (read only).
