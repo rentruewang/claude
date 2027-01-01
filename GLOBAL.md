@@ -11,6 +11,8 @@ If you answer in a long list, color code.
 When I say show diff, show me a word diff rendered in the chat with proper green / red highlight.
 Be as BRIEF & STRAIGHTFORWARD as possible, NEVER beat around the bushes.
 
+NEVER make an artifact unless explicitly asked.
+
 ## Context locations
 
 Project context lives externally in git repos,

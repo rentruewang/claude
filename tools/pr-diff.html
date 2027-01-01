@@ -3,87 +3,293 @@
 <link rel=stylesheet href="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/css/diff2html.min.css">
 <script src="https://cdn.jsdelivr.net/npm/diff2html@3.4.48/bundles/js/diff2html-ui-base.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mark.js@8.11.1/dist/mark.min.js"></script>
-<style>body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:#e6edf3;background:#0d1117} h1{font-size:24px;margin:0 0 10px;overflow-wrap:anywhere}
-#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 12px}
-#mode{flex:none;padding:3px 10px;font-size:12px;font-weight:600;border-radius:12px;color:#fff;background:#9e6a03}
-#mode.repo{background:#238636}
-#stats{min-width:0;overflow-wrap:anywhere;color:#8b949e}
-#stats .added{color:#3fb950}
-#stats .deleted{color:#f85149}
-#view{flex:none;display:flex;border:1px solid #30363d;border-radius:6px;background:#161b22}
-#top button{padding:4px 10px;font:12px system-ui,sans-serif;color:#8b949e;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
-#view button{margin:-1px}
-button:is(#wrap,#copy){flex:none;background:#161b22;border-color:#30363d}
-#copy{margin-left:auto}
-#top [aria-pressed=true]{color:#e6edf3;background:#0d1117;border-color:#8b949e}
-#bar{position:sticky;top:0;z-index:2;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:2px;margin:0 0 12px;padding:2px 4px;background:#161b22;border:1px solid #30363d;border-radius:6px}
-#bar.bad{border-color:#f85149}
+<style>
+/* Colors, from GitLab's dark mode. The code is Monokai. */
+:root{
+--page:#131721;--panel:#232732;--line:#484c53;--button:#42444c;--on:#a1a3a7;
+--text:#e9ebf0;--dim:#96989e;--added:#5eb298;--deleted:#eb808a;
+--code:#272822;--hunk:#3d3e39;--hunk-text:#bfbfc3;--sign:#fff6;
+--ins:#343b25;--ins-text:#6fc4a9;--ins-mark:#3f6a12;
+--del:#473832;--del-text:#f2868f;--del-mark:#82262b;
+/* The same, under the names that diff2html reads. */
+--d2h-dark-bg-color:var(--code);--d2h-dark-color:#f8f8f2;--d2h-dark-dim-color:var(--sign);
+--d2h-dark-border-color:var(--line);--d2h-dark-line-border-color:var(--line);--d2h-dark-info-bg-color:var(--hunk);
+--d2h-dark-ins-bg-color:var(--ins);--d2h-dark-change-ins-color:var(--ins);--d2h-dark-ins-highlight-bg-color:var(--ins-mark);
+--d2h-dark-del-bg-color:var(--del);--d2h-dark-change-del-color:var(--del);--d2h-dark-del-highlight-bg-color:var(--del-mark)}
+
+/* Shared parts. */
+body{font:14px system-ui,sans-serif;margin:0;padding:20px 28px;color:var(--text);background:var(--page);-webkit-text-size-adjust:100%}
+h1{font-size:24px;margin:0 0 12px;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+button,summary{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0;font:inherit;color:inherit;background:none;border:0;border-radius:6px;cursor:pointer;list-style:none}
+.i{width:16px;height:16px;flex:none;fill:currentColor;fill-rule:evenodd}
+.added{color:var(--added)}
+.deleted{color:var(--deleted)}
+/* Gray block button. Light when on. A group has no gaps, and only its ends are round. */
+.button{flex:none;min-width:32px;height:32px;padding:0 8px;box-sizing:border-box;background:var(--button)}
+.button[aria-pressed=true]{color:var(--page);background:var(--on)}
+.group{flex:none;display:flex;gap:1px}
+.group .button{border-radius:0}
+.group .button:first-child{border-radius:6px 0 0 6px}
+.group .button:last-child{border-radius:0 6px 6px 0}
+/* Small label with a number. */
+.badge{flex:none;padding:2px 7px;font-size:12px;line-height:16px;border-radius:10px;color:var(--page);background:var(--on)}
+
+/* Toolbar: mode, base, stats, buttons. */
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+#mode{color:#461807;background:#fb8017}
+#mode.repo{color:#002c26;background:#35b597}
+#base{min-width:0;overflow-wrap:anywhere;color:var(--dim)}
+#stats{display:flex;align-items:center;gap:6px;margin-left:auto;font-weight:600}
+#menu{position:relative}
+#view{position:absolute;right:0;top:36px;z-index:4;width:180px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+#view button{width:100%;height:32px;padding:0 8px;justify-content:flex-start}
+#view [aria-pressed=false] .i{visibility:hidden}
+
+/* Search bar, always on screen. */
+#bar{position:sticky;top:0;z-index:3;height:40px;box-sizing:border-box;display:flex;align-items:center;gap:6px;margin:0 0 12px;padding:0 3px;background:var(--page);border:1px solid var(--line);border-radius:6px}
+#bar.bad{border-color:var(--deleted)}
+#bar .button{font:13px ui-monospace,monospace}
 #q{flex:1;min-width:0;padding:6px;font-size:16px;color:inherit;background:none;border:0;outline:0}
-#bar button{padding:4px 7px;font:13px ui-monospace,monospace;color:#8b949e;background:none;border:1px solid transparent;border-radius:4px;cursor:pointer}
-#bar button[aria-pressed=true]{color:#e6edf3;background:#1f6feb66;border-color:#1f6feb}
+#found{flex:none;font-size:12px;color:var(--dim)}
 mark{background:#f2cc60;color:#0d1117}
 mark.current{background:#ff8c1a}
 mark span{color:inherit!important}
-.count{margin-left:8px;padding:0 6px;font-size:12px;color:#0d1117;background:#f2cc60;border-radius:8px}
-.d2h-file-header.d2h-sticky-header{top:40px}
-.d2h-file-wrapper{scroll-margin-top:40px}
-.d2h-file-name-wrapper{min-width:0}
-.d2h-file-list > li{cursor:pointer}
-/* Rows, same in both views: line numbers on the left, long lines wrap. */
-.d2h-diff-tbody tr{position:relative}
-.d2h-code-linenumber,.d2h-code-side-linenumber{height:100%}
-.d2h-code-line,.d2h-code-side-line{width:auto;white-space:normal}
-.d2h-code-line-ctn{display:inline;background:none;white-space:pre-wrap;overflow-wrap:anywhere}
-.d2h-diff-tbody ins,.d2h-diff-tbody del{display:inline}
-.d2h-info{overflow-wrap:anywhere}
-/* Unified: 2 line numbers. */
-.d2h-code-linenumber{display:flex;direction:ltr;width:6.4em;padding:0}
-.line-num1,.line-num2{width:50%;padding:0 3px;box-sizing:border-box;text-align:right}
-.d2h-code-line{padding:0 4px 0 6.8em}
-/* Split: 2 tables in 1 grid, so the rows of both line up. */
-.d2h-code-side-line{padding:0 4px 0 4.5em}
-.d2h-files-diff{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense}
-.d2h-files-diff :is(.d2h-file-side-diff,.d2h-code-wrapper,table,tbody){display:contents}
-.d2h-files-diff tr{display:grid;grid-column:1;min-width:0}
-.d2h-file-side-diff + .d2h-file-side-diff tr{grid-column:2}
-/* No wrap: each file scrolls sideways. */
-body:has(#wrap[aria-pressed=false]){
-:is(.d2h-code-line,.d2h-code-side-line,.d2h-code-line-ctn){text-wrap-mode:nowrap}
-:is(.d2h-file-diff,.d2h-files-diff){overflow-x:auto}
-.d2h-diff-table{width:max-content;min-width:100%}
-.d2h-files-diff{grid-template-columns:repeat(2,minmax(50%,max-content))}
-}
-/* Hidden lines, with a row to expand them. */
-.d2h-diff-tbody tr[hidden]{display:none}
-.d2h-files-diff tr.fold{grid-column:1/-1}
-.fold td{padding:4px 8px;color:#8b949e;background:#388bfd1a}
-.fold div{display:flex;align-items:center;gap:8px;font:12px system-ui,sans-serif}
-.fold button{padding:3px 8px;font:inherit;color:#58a6ff;background:none;border:1px solid #30363d;border-radius:6px;cursor:pointer}
-/* Sizes only depend on the screen, not on the view. */
-body{-webkit-text-size-adjust:100%}
-@media (max-width:700px){
-body{padding:8px} h1{font-size:20px;margin:0 0 8px} #top{margin:0 0 8px}
-.d2h-diff-table{font-size:12px}
-.d2h-file-header{height:auto;padding:4px 8px}
-.d2h-file-name-wrapper{font-size:13px}
+
+/* File browser, on the left, narrower on tablets. `#resize` is the gap next to it. */
+#main{display:flex;align-items:flex-start}
+#files{position:sticky;top:48px;flex:none;width:clamp(200px,22vw,320px);max-height:calc(100vh - 56px);box-sizing:border-box;display:flex;flex-direction:column}
+#resize{align-self:stretch;flex:none;width:16px;cursor:col-resize;touch-action:none}
+body:not(.files) :is(#files,#resize),#drawer{display:none}
+#title{display:flex;align-items:center;gap:6px;margin:0 0 8px;font-weight:600}
+#title .group{margin-left:auto}
+#tree{overflow-y:auto;min-height:0}
+#tree ul{list-style:none;margin:0;padding:0}
+#tree li{position:relative}
+/* Folders without a match. */
+#tree :is(.folder,.list):not(:has(.file:not([hidden]))){display:none}
+#tree :is(button,summary){width:100%;height:32px;box-sizing:border-box;justify-content:flex-start;gap:6px;padding:0 8px;text-align:left}
+#tree :is(button,summary):hover{background:var(--panel)}
+#tree .active button{background:var(--button)}
+#tree .badge{padding:0 6px;background:#f2cc60}
+#tree :is(.added,.deleted){font-size:12px;font-weight:600}
+/* Long names are cut in the middle: only the first half shrinks. */
+.name{flex:1;min-width:0;display:flex;white-space:pre;font-weight:600}
+.name span:first-child{overflow:hidden;text-overflow:ellipsis}
+.name span:last-child{flex:none}
+/* Closed and open folder icons. */
+.folder > :not([open]) > summary .i + .i,.folder > [open] > summary .i:has(+ .i){display:none}
+/* Guide lines: a curve at each row, and a line down to the next one. */
+.folder ul{margin-left:16px!important}
+.folder li{padding-left:8px}
+.folder li::before,.folder li:not(:last-child)::after{content:'';position:absolute;left:0;top:0;border-left:1px solid var(--line)}
+.folder li::before{width:7px;height:15px;border-bottom:1px solid var(--line);border-bottom-left-radius:6px}
+.folder li::after{bottom:0}
+/* List view: folder names as headers. */
+.list > div{position:sticky;top:0;z-index:1;padding:7px 8px;font-weight:600;background:var(--page);overflow-wrap:anywhere}
+.list .file{padding-left:16px}
+
+/* A file: sticky header, then the diff. */
+#d{flex:1;min-width:0}
+#d .d2h-wrapper{background:none}
+#d .d2h-file-wrapper{--num:calc(var(--digits)*1ch + 12px);margin:0 0 16px;border-radius:8px;overflow:clip;overflow-clip-margin:1px;scroll-margin-top:48px}
+#d .d2h-file-header{position:sticky;top:40px;z-index:2;height:auto;min-height:40px;box-sizing:border-box;align-items:center;gap:8px;padding:6px 12px;font:inherit;font-weight:600;color:var(--text);background:var(--panel);border-bottom:1px solid var(--line)}
+.d2h-file-header button{min-width:24px;height:24px}
+:is(#view,.d2h-file-header) button:hover{background:var(--button)}
+.closed .toggle{transform:rotate(-90deg)}
+.closed > :not(.d2h-file-header){display:none}
+.path{flex:1;min-width:0}
+.path button{margin-left:4px;vertical-align:middle}
+.path small{margin-left:4px;color:var(--dim)}
 .d2h-file-name{white-space:normal;overflow-wrap:anywhere}
-.d2h-file-collapse{flex:none;font-size:12px;padding:2px 6px}
-}</style>
-</head><body><h1>__H1__</h1><div id=top><span id=mode></span><div id=stats></div><div id=view><button id=unified>Unified</button><button id=split>Split</button></div><button id=wrap title="Wrap long lines" aria-pressed=false>Wrap</button><button id=copy>Copy patch</button></div><div id=bar><input id=q type=search placeholder="Filter files by name or diff text">
-<button id=case title="Match case" aria-pressed=false>Aa</button><button id=word title="Match whole word" aria-pressed=false><u>ab</u></button><button id=regex title="Use regular expression" aria-pressed=false>.*</button></div><div id=d></div>
+/* New names are green and old ones red. */
+.d2h-file-name .new{background:#224f48}
+.d2h-file-name .old{background:#5f3437}
+
+/* Rows, same in both views: line numbers, then the code, which always wraps. */
+.d2h-diff-table,.d2h-diff-tbody{display:block}
+.d2h-diff-table{font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace}
+.d2h-diff-tbody tr{display:grid;grid-template-columns:var(--num) minmax(0,1fr);background:var(--code)}
+.d2h-diff-tbody td{padding:0;min-width:0}
+.d2h-diff-tbody :is(.d2h-code-linenumber,.d2h-code-side-linenumber){position:static;display:flex;justify-content:flex-end;direction:ltr;width:auto;padding:0;overflow:hidden;border-width:0 1px 0 0;cursor:inherit}
+.d2h-diff-tbody :is(.line-num1,.line-num2,.d2h-code-side-linenumber){float:none;padding:0 6px 0 2px;text-align:right}
+.d2h-diff-tbody .d2h-ins:first-child{color:var(--ins-text);box-shadow:inset 2px 0 var(--added)}
+.d2h-diff-tbody .d2h-del:first-child{color:var(--del-text);box-shadow:inset 2px 0 var(--deleted)}
+/* The sign is outside of the text, so wrapped lines start below the code. */
+.d2h-code-line,.d2h-code-side-line{position:relative;display:block;width:auto;padding:0 8px 0 20px;white-space:normal}
+.d2h-code-line-prefix{position:absolute;left:7px;color:var(--sign)}
+.d2h-code-line-ctn{display:block;width:auto;white-space:break-spaces;overflow-wrap:anywhere}
+.d2h-diff-tbody :is(ins,del){display:inline}
+#d :is(.d2h-emptyplaceholder,.d2h-code-side-emptyplaceholder){background:repeating-linear-gradient(-45deg,#23241f 0 5px,#453e40 5px 6.5px)}
+/* A click gets the whole line, which has an id, not just 1 word of it. */
+.d2h-diff-tbody tr{cursor:text}
+:is(.d2h-diff-tbody tr,.d2h-file-name) *{pointer-events:none}
+/* Unified: 2 line numbers. */
+.d2h-file-diff tr{grid-template-columns:calc(2*var(--num)) minmax(0,1fr)}
+.line-num1,.line-num2{width:50%}
+/* Split: 2 tables in 1 grid, so the rows of both line up. */
+.d2h-files-diff{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:dense}
+.d2h-files-diff :is(.d2h-file-side-diff,.d2h-code-wrapper,table,tbody){display:contents}
+.d2h-files-diff tr{grid-column:1}
+.d2h-file-side-diff + .d2h-file-side-diff tr{grid-column:2;border-left:1px solid var(--line)}
+/* `@@` rows. `.fold` is ours, with buttons to expand the hidden lines. */
+#d :is(.d2h-info,.fold td){color:var(--hunk-text);background:var(--hunk)}
+.d2h-info div,.fold td{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* `File without changes` has no line number. */
+.d2h-info:only-child{grid-column:1/-1}
+.d2h-files-diff tr:is(.fold,:has(> .d2h-info:only-child)){grid-column:1/-1}
+.fold td:first-child{display:flex}
+.fold td:last-child{padding:0 8px 0 20px}
+.fold button{pointer-events:auto;flex:1;min-width:0;min-height:20px;border-radius:0;background:#636163}
+.fold button:hover{background:#89888d}
+
+/* Phones: unified only, bigger rows, and the file browser is a drawer on the right. */
+.phone{padding:8px}
+.phone h1{font-size:20px;margin:0 0 8px}
+.phone :is(#menu,#resize,#found span){display:none}
+.phone #browse{order:1}
+.phone #files{position:fixed;inset:0 0 0 auto;z-index:5;width:min(92vw,400px)!important;max-height:none;padding:0 12px 12px;background:var(--panel);border-radius:12px 0 0 12px;box-shadow:0 0 0 100vmax #0009}
+.phone #drawer{display:flex;justify-content:space-between;align-items:center;margin:0 -12px 12px;padding:12px;font-size:18px;font-weight:600;border-bottom:1px solid var(--line)}
+.phone #tree :is(button,summary){height:36px}
+.phone .d2h-diff-table{font-size:12px}
+.phone .fold{line-height:28px}
+.phone .d2h-file-header{flex-wrap:wrap;gap:2px 8px}
+.phone .path{order:-1;flex:1 0 100%}
+.phone .path + *{margin-left:auto}
+</style>
+</head><body>
+<!-- Icons from @gitlab/svgs (MIT). `data-icon` puts one at the start of a button. -->
+<svg hidden>
+<symbol id=i-chevron-down viewBox="0 0 16 16"><path d="M4.22 6.22a.75.75 0 011.06 0L8 8.94l2.72-2.72a.75.75 0 111.06 1.06l-3.25 3.25a.75.75 0 01-1.06 0L4.22 7.28a.75.75 0 010-1.06z"/></symbol>
+<symbol id=i-chevron-up viewBox="0 0 16 16"><path d="M4.22 9.78a.75.75 0 001.06 0L8 7.06l2.72 2.72a.75.75 0 101.06-1.06L8.53 5.47a.75.75 0 00-1.06 0L4.22 8.72a.75.75 0 000 1.06z"/></symbol>
+<symbol id=i-check viewBox="0 0 16 16"><path d="M12.78 4.62a.75.75 0 010 1.06l-6.097 6.097a.75.75 0 01-1.069-.009L3.211 9.284a.75.75 0 111.078-1.043l1.873 1.936L11.72 4.62a.75.75 0 011.06 0z"/></symbol>
+<symbol id=i-copy-to-clipboard viewBox="0 0 16 16"><path d="M4 9.5H2.5v-7h7V4H11V2a1 1 0 00-1-1H2a1 1 0 00-1 1v8a1 1 0 001 1h2V9.5zm9.5 4h-7v-7h7v7zM5 6a1 1 0 011-1h8a1 1 0 011 1v8a1 1 0 01-1 1H6a1 1 0 01-1-1V6z"/></symbol>
+<symbol id=i-list-bulleted viewBox="0 0 16 16"><path d="M2 4.75a1 1 0 100-2 1 1 0 000 2zM5.75 3a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm0 4.25a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm-.75 5a.75.75 0 01.75-.75h8.5a.75.75 0 010 1.5h-8.5a.75.75 0 01-.75-.75zM3 8a1 1 0 11-2 0 1 1 0 012 0zm-1 5.25a1 1 0 100-2 1 1 0 000 2z"/></symbol>
+<symbol id=i-file-tree viewBox="0 0 16 16"><path d="M2.5 1.75a.75.75 0 00-1.5 0v8.5a3 3 0 003 3h3V14a1 1 0 001 1h6a1 1 0 001-1v-3a1 1 0 00-1-1H8a1 1 0 00-1 1v.75H4a1.5 1.5 0 01-1.5-1.5V6.849c.441.255.954.401 1.5.401h3V8a1 1 0 001 1h6a1 1 0 001-1V5a1 1 0 00-1-1H8a1 1 0 00-1 1v.75H4a1.5 1.5 0 01-1.5-1.5v-2.5zm11 11.75h-5v-2h5v2zm-5-6v-2h5v2h-5z"/></symbol>
+<symbol id=i-sidebar viewBox="0 0 16 16"><path d="M6 2.5h7a.5.5 0 01.5.5v10a.5.5 0 01-.5.5H6v-11zm-1.5 0H3a.5.5 0 00-.5.5v10a.5.5 0 00.5.5h1.5v-11zM1 3a2 2 0 012-2h10a2 2 0 012 2v10a2 2 0 01-2 2H3a2 2 0 01-2-2V3z"/></symbol>
+<symbol id=i-expand viewBox="0 0 16 16"><path d="M11.78 11.16a.75.75 0 00-1.06 0l-1.97 1.97V2.87l1.97 1.97a.75.75 0 101.06-1.06L8.53.53 8 0l-.53.53-3.25 3.25a.75.75 0 001.06 1.06l1.97-1.97v10.26l-1.97-1.97a.75.75 0 00-1.06 1.06l3.25 3.25L8 16l.53-.53 3.25-3.25a.75.75 0 000-1.06z"/></symbol>
+<symbol id=i-collapse viewBox="0 0 16 16"><path d="M11.78 3.16a.75.75 0 00-1.06 0L8.75 5.13V.75a.75.75 0 00-1.5 0v4.38L5.28 3.16a.75.75 0 00-1.06 1.06l3.25 3.25L8 8l-.53.53-3.25 3.25a.75.75 0 001.06 1.061l1.97-1.97v4.379a.75.75 0 001.5 0v-4.379l1.97 1.97a.75.75 0 101.06-1.06L8.53 8.53 8 8l.53-.53 3.25-3.25a.75.75 0 000-1.061z"/></symbol>
+<symbol id=i-preferences viewBox="0 0 16 16"><path d="M12 6.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM12 8a3 3 0 10-2.905-3.75H1.75a.75.75 0 000 1.5h7.345A3.001 3.001 0 0012 8zm-6.5 3a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm1.405.75A3.001 3.001 0 011 11a3 3 0 015.905-.75h7.345a.75.75 0 010 1.5H6.905z"/></symbol>
+<symbol id=i-folder viewBox="0 0 16 16"><path d="M1.5 4V2.5h4.697l1 1.5H1.5zM0 4V2a1 1 0 011-1h5.465a1 1 0 01.832.445l1.667 2.5.034.055H15a1 1 0 011 1v8a1 1 0 01-1 1H1a1 1 0 01-1-1V4zm1.5 1.5v7h13v-7h-13z"/></symbol>
+<symbol id=i-folder-open viewBox="0 0 16 16"><path d="M1.5 7.33V2.5h4.618l1.453 2h-4.54a1 1 0 00-.965.739L1.5 7.329zM.005 13.087A.758.758 0 010 13V2.12C0 1.501.501 1 1.12 1h5.191c.359 0 .696.172.907.462L9.062 4h3.954c.409 0 .772.196 1 .5h.95a1 1 0 01.966 1.261l-2.029 7.5a1 1 0 01-.965.739H1.002a1 1 0 01-.997-.913zm1.65-.587L3.414 6h10.9l-1.759 6.5h-10.9z"/></symbol>
+<symbol id=i-file-addition viewBox="0 0 16 16"><path d="M4 3.5h8a.5.5 0 01.5.5v8a.5.5 0 01-.5.5H4a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5zM2 4a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V4zm6 7a.75.75 0 01-.75-.75v-1.5h-1.5a.75.75 0 010-1.5h1.5v-1.5a.75.75 0 011.5 0v1.5h1.5a.75.75 0 010 1.5h-1.5v1.5A.75.75 0 018 11z"/></symbol>
+<symbol id=i-file-deletion viewBox="0 0 16 16"><path d="M4 3.5h8a.5.5 0 01.5.5v8a.5.5 0 01-.5.5H4a.5.5 0 01-.5-.5V4a.5.5 0 01.5-.5zM2 4a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V4zm3.75 3.25a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5h-4.5z"/></symbol>
+<symbol id=i-expand-up viewBox="0 0 16 16"><path d="M11.78 5.841a.75.75 0 01-1.06 0l-1.97-1.97v7.379a.75.75 0 01-1.5 0V3.871l-1.97 1.97a.75.75 0 01-1.06-1.06l3.25-3.25L8 1l.53.53 3.25 3.25a.75.75 0 010 1.061zM3.75 13.5a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5z"/></symbol>
+<symbol id=i-expand-down viewBox="0 0 16 16"><path d="M3.75 1a.75.75 0 000 1.5h8.5a.75.75 0 000-1.5h-8.5zm8.03 9.159a.75.75 0 00-1.06 0l-1.97 1.97V4.75a.75.75 0 00-1.5 0v7.379l-1.97-1.97a.75.75 0 00-1.06 1.06l3.25 3.25L8 15l.53-.53 3.25-3.25a.75.75 0 000-1.061z"/></symbol>
+<symbol id=i-close viewBox="0 0 16 16"><path d="M4.28 3.22a.75.75 0 00-1.06 1.06L6.94 8l-3.72 3.72a.75.75 0 101.06 1.06L8 9.06l3.72 3.72a.75.75 0 101.06-1.06L9.06 8l3.72-3.72a.75.75 0 00-1.06-1.06L8 6.94 4.28 3.22z"/></symbol>
+<symbol id=i-doc-code viewBox="0 0 16 16"><path d="M12.5 14.5V6H9.75A1.75 1.75 0 018 4.25V1.5H3.5v13h9zm-.121-10L9.5 1.621V4.25c0 .138.112.25.25.25h2.629zM2 1a1 1 0 011-1h6.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V15a1 1 0 01-1 1H3a1 1 0 01-1-1V1zm5.75 10.5a.75.75 0 000 1.5h2.5a.75.75 0 000-1.5h-2.5zM6.28 6.22a.75.75 0 00-1.06 1.06L6.44 8.5 5.22 9.72a.75.75 0 101.06 1.06l1.75-1.75.53-.53-.53-.53-1.75-1.75z"/></symbol>
+</svg>
+<h1>__H1__</h1>
+<div id=top>
+  <span id=mode class=badge></span><span id=base></span><div id=stats></div>
+  <button id=copy class=button>Copy patch</button>
+  <div class=group>
+    <button id=expand class=button data-icon=expand title="Expand all files"></button>
+    <button id=collapse class=button data-icon=collapse title="Collapse all files"></button>
+  </div>
+  <details id=menu>
+    <summary class=button data-icon="preferences chevron-down" title="Compare changes"></summary>
+    <div id=view>
+      <button id=split data-icon=check aria-pressed=true>Side-by-side</button>
+      <button id=unified data-icon=check aria-pressed=false>Inline</button>
+    </div>
+  </details>
+</div>
+<div id=bar>
+  <button id=browse class=button data-icon=sidebar title="Show or hide the file browser (F)"></button>
+  <input id=q type=search placeholder="Search files and diff text">
+  <span id=found></span>
+  <div id=steps class=group hidden>
+    <button id=previous class=button data-icon=chevron-up title="Previous match (Shift+Enter)"></button>
+    <button id=next class=button data-icon=chevron-down title="Next match (Enter)"></button>
+  </div>
+  <div id=options class=group>
+    <button id=case class=button title="Match case" aria-pressed=false>Aa</button>
+    <button id=word class=button title="Match whole word" aria-pressed=false><u>ab</u></button>
+    <button id=regex class=button title="Use regular expression" aria-pressed=false>.*</button>
+  </div>
+</div>
+<div id=main>
+  <div id=files>
+    <div id=drawer>File browser<button id=close data-icon=close title=Close></button></div>
+    <div id=title>Files<span id=number class=badge></span>
+      <div class=group>
+        <button id=list class=button data-icon=list-bulleted title="List view" aria-pressed=false></button>
+        <button id=nested class=button data-icon=file-tree title="Tree view" aria-pressed=true></button>
+      </div>
+    </div>
+    <div id=tree></div>
+  </div>
+  <div id=resize></div>
+  <div id=d></div>
+</div>
 <script>
 const base = __BASE__;
 // Per file: `diff`, and `full` is the same with the entire file as context, null if git does not have it.
 const files = __FILES__;
-const diff = files.map(f => f.diff).join('');
-// Extensions that shiki does not know.
-const langs = Object.fromEntries(Object.entries({cpp: 'h cc cxx hh hpp hxx ipp tpp inl cu cuh cppm ixx', ocaml: 'ml mli'})
-  .flatMap(([lang, exts]) => exts.split(' ').map(e => [e, lang])));
-// Lines per file, without the +/- prefix. Expanded lines are added later.
-const hunks = files
-  .map(f => f.diff.split(/^(?=@@ )/m).slice(1).map(h => f.full ? h.replace(/^.*\n/, '') : h).join('').split('\n').map(l => l.replace(/^[ +-]/, '')));
+
+// Helpers ====
+
 const $ = id => document.getElementById(id), on = id => $(id).ariaPressed == 'true';
-const q = $('q'), d = $('d');
+const q = $('q'), d = $('d'), tree = $('tree');
+const icon = name => `<svg class=i><use href="#i-${name}"/></svg>`;
+const plural = (n, word, end = 's') => `${n} ${word}${n == 1 ? '' : end}`;
+const counts = ({added, deleted}) =>
+  (added ? `<span class=added>+${added}</span>` : '') + (deleted ? `<span class=deleted>-${deleted}</span>` : '');
+// New element at the end of `parent`.
+function make(parent, tag, className = '', html = '') {
+  const e = parent.appendChild(document.createElement(tag));
+  e.className = className;
+  e.innerHTML = html;
+  return e;
+}
+// Only 1 button is on at a time.
+function choose(ids, then) {
+  for (const id of ids)
+    $(id).onclick = () => {
+      for (const other of ids) $(other).ariaPressed = other == id;
+      then();
+    };
+}
+async function copy(button, text) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch {
+    // Not allowed in some iframes.
+    const area = make(document.body, 'textarea');
+    area.value = text;
+    area.select();
+    ok = document.execCommand('copy');
+    area.remove();
+  }
+  const html = button.innerHTML;
+  button.textContent = ok ? 'Copied' : 'Failed';
+  button.disabled = true;
+  setTimeout(() => { button.innerHTML = html; button.disabled = false; }, 1500);
+}
+
+// Files ====
+
+// All state is on the file, as the page is drawn again when the view changes.
+// `draw` adds `box` (its diff), `tree` adds `row` (its line in the file browser).
+for (const f of files) {
+  const [head, ...hunks] = f.diff.split(/^(?=@@ )/m);
+  const lines = hunks.flatMap(h => h.split('\n'));
+  Object.assign(f, {
+    isNew: /^new file mode/m.test(head),
+    isDeleted: /^deleted file mode/m.test(head),
+    added: lines.filter(l => l[0] == '+').length,
+    deleted: lines.filter(l => l[0] == '-').length,
+    hunks: hunks.map(h => ({start: +h.match(/\+(\d+)/)[1], text: h.split('\n')[0]})),
+    // What search looks at, without the +/- prefix. Expanded lines are added later.
+    // `@@` lines only count if they are rows in the diff.
+    lines: lines.filter(l => !f.full || !l.startsWith('@@ ')).map(l => l.replace(/^[ +-]/, '')),
+    expanded: new Set(),  // New line numbers.
+    closed: false
+  });
+}
+
+// Search ====
+
 function query() {
   if (!q.value) return null;
   const edge = c => on('word') && (on('regex') || /\w/.test(c)) ? '\\b' : '';  // Like vscode, no \b next to symbols.
@@ -91,57 +297,88 @@ function query() {
   return new RegExp(edge(q.value[0]) + '(?:' + s + ')' + edge(q.value.at(-1)), on('case') ? 'g' : 'gi');
 }
 let matches = [], current;  // Each match is a list of `<mark>`s, as it can span many tags.
+// Only show the files that match, in the diff and in the file browser.
 function filter() {
   let re = null, err = '';
   try { re = query(); } catch (e) { err = e.message; }
   $('bar').classList.toggle('bad', !!err);
   $('bar').title = err;
   const find = l => [...l.matchAll(re)].filter(m => m[0]).map(m => ({start: m.index, length: m[0].length}));
-  const rows = d.querySelectorAll('.d2h-file-list > li');
   let shown = 0, total = 0;
   matches = []; current = null;
-  new Mark(d).unmark({element: 'mark'});  // Keep the colors.
-  d.querySelectorAll('.count').forEach(c => c.remove());
-  d.querySelectorAll('.d2h-file-wrapper').forEach((e, i) => {
-    const lines = [e.querySelector('.d2h-file-name').textContent, ...hunks[i]];
-    const n = re ? lines.reduce((n, l) => n + find(l).length, 0) : 0, show = !re || n > 0;
+  new Mark([d, tree]).unmark({element: 'mark'});  // Keep the colors.
+  tree.querySelectorAll('.badge').forEach(c => c.remove());
+  if (re) tree.querySelectorAll('details').forEach(e => e.open = true);
+  for (const f of files) {
+    const n = re ? [f.name, ...f.lines].reduce((n, l) => n + find(l).length, 0) : 0, show = !re || n > 0;
     shown += show; total += n;
-    e.style.display = rows[i].style.display = show ? '' : 'none';
-    if (!n) return;
+    f.box.hidden = f.row.hidden = !show;
+    if (!n) continue;
     const found = [];
-    for (const x of [e, rows[i]])
-      x.querySelectorAll('.d2h-code-line-ctn, .d2h-info div, .d2h-file-name').forEach(l => {
+    for (const x of [f.box, f.row])
+      x.querySelectorAll('.d2h-code-line-ctn, .d2h-info div, .d2h-file-name, .name').forEach(l => {
         const ranges = find(l.textContent);
         if (!ranges.length) return;
         const marks = new Map(ranges.map(r => [r, []]));
         new Mark(l).markRanges(ranges, {each: (m, r) => marks.get(r).push(m)});
         // Split view repeats unchanged lines on the right, only step on the left ones.
-        if (x == e && !l.closest('.d2h-file-side-diff + .d2h-file-side-diff .d2h-cntx'))
+        if (x == f.box && !l.closest('.d2h-file-side-diff + .d2h-file-side-diff .d2h-cntx'))
           found.push({row: l.closest('tr')?.rowIndex ?? -1, marks: [...marks.values()].filter(m => m.length)});
       });
     matches.push(...found.sort((a, b) => a.row - b.row).flatMap(f => f.marks));
-    rows[i].querySelector('.d2h-file-name').insertAdjacentHTML('afterend', `<span class=count>${n}</span>`);
-  });
-  d.querySelector('.d2h-file-list-title').textContent =
-    `Files changed (${re ? `${shown}/${hunks.length}, ${total} match${total == 1 ? '' : 'es'}` : hunks.length})`;
+    f.row.querySelector('.name').insertAdjacentHTML('afterend', `<span class=badge>${n}</span>`);
+  }
+  $('number').textContent = re ? `${shown}/${files.length}` : files.length;
+  // Phones hide the word.
+  $('found').innerHTML = re ? `${total}<span> ${plural(total, 'match', 'es').split(' ')[1]}</span>` : '';
+  $('steps').hidden = !total;
 }
-const theme = 'github-dark-default';
+function step(by) {
+  const shown = matches.filter(m => m[0].getClientRects().length);  // Not in collapsed files.
+  if (!shown.length) return;
+  current?.forEach(m => m.classList.remove('current'));
+  const i = shown.indexOf(current);
+  current = shown.at(i < 0 ? Math.min(by, 0) : (i + by) % shown.length);
+  current.forEach(m => m.classList.add('current'));
+  current[0].scrollIntoView({block: 'center', inline: 'nearest'});
+}
+q.oninput = filter;
+q.onkeydown = e => { if (e.key == 'Enter') step(e.shiftKey ? -1 : 1); };
+$('previous').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+for (const b of $('options').children) b.onclick = () => { b.ariaPressed = !on(b.id); filter(); };
+
+// Syntax colors ====
+
+// Extensions that shiki does not know.
+const langs = Object.fromEntries(Object.entries({cpp: 'h cc cxx hh hpp hxx ipp tpp inl cu cuh cppm ixx', ocaml: 'ml mli'})
+  .flatMap(([lang, exts]) => exts.split(' ').map(e => [e, lang])));
+const theme = 'monokai';
 const shiki = import('https://cdn.jsdelivr.net/npm/shiki@3.13.0/+esm').then(async s => {
-  const github = (await s.bundledThemes[theme]()).default;
-  // The ocaml grammar tags comments as markdown separators, which are blue.
-  const gray = {scope: 'comment meta.separator.markdown', settings: {foreground: '#8b949e'}};
-  const themes = [{...github, tokenColors: [...github.tokenColors, gray]}];
+  const monokai = (await s.bundledThemes[theme]()).default;
+  // Markdown code is yellow in GitLab.
+  const code = {scope: 'markup.inline.raw', settings: {foreground: '#e6db74'}};
+  const themes = [{...monokai, tokenColors: [...monokai.tokenColors, code]}];
   return [s, await s.createHighlighter({themes, langs: [], engine: s.createJavaScriptRegexEngine({forgiving: true})})];
 });
+// Shiki's ocaml grammar tags keywords as types or regex, so use the official one.
+// From npm, as artifacts in Claude can only load scripts from there.
+const grammars = {ocaml: 'https://cdn.jsdelivr.net/npm/@wooorm/starry-night@3.12.0/lang/source.ocaml.js'};
+async function load(highlighter, lang) {
+  if (highlighter.getLoadedLanguages().includes(lang)) return;
+  // Without network, use the one from shiki.
+  const grammar = lang in grammars && await import(grammars[lang]).then(m => m.default).catch(() => null);
+  await highlighter.loadLanguage(grammar ? {...grammar, name: lang} : lang);
+}
 // Wrap the tokens in colored spans, the text stays the same.
 async function color() {
   const [{bundledLanguages}, highlighter] = await shiki;
-  for (const file of d.querySelectorAll('.d2h-file-wrapper')) {
-    const ext = file.querySelector('.d2h-file-name').textContent.trim().split(/[./]/).at(-1).toLowerCase();
+  for (const f of files) {
+    const ext = f.path.split(/[./]/).at(-1).toLowerCase();
     const lang = langs[ext] ?? ext;
     if (!(lang in bundledLanguages)) continue;
-    await highlighter.loadLanguage(lang);
-    for (const table of file.querySelectorAll('.d2h-diff-tbody')) {
+    await load(highlighter, lang);
+    for (const table of f.box.querySelectorAll('.d2h-diff-tbody')) {
       const hunks = [[]];
       for (const row of table.rows) {
         const line = row.querySelector('.d2h-code-line-ctn');
@@ -165,13 +402,15 @@ async function color() {
     }
   }
 }
-const expanded = hunks.map(() => new Set());  // New line numbers per file, kept when the view changes.
+
+// Diff ====
+
 const CONTEXT = 3, STEP = 20;
 // Hide the lines far from changes, with a row to expand each gap.
-function fold(file, i) {
-  file.querySelectorAll('.fold').forEach(r => r.remove());
+function fold(f) {
+  f.box.querySelectorAll('.fold').forEach(r => r.remove());
   // Split view has 2 tables, the same row in both is the same line.
-  const tables = [...file.querySelectorAll('.d2h-diff-tbody')].map(t => [...t.rows]);
+  const tables = [...f.box.querySelectorAll('.d2h-diff-tbody')].map(t => [...t.rows]);
   const rows = (tables.at(-1) ?? []).map((_, r) => tables.map(t => t[r]));
   const changes = rows.flatMap((row, r) => row.some(e => e.querySelector('.d2h-ins, .d2h-del')) ? [r] : []);
   if (!changes.length) return;
@@ -179,99 +418,230 @@ function fold(file, i) {
   const number = row => +row.at(-1).querySelector('.line-num2, .d2h-code-side-linenumber').textContent;
   const gaps = [];
   rows.forEach((row, r) => {
-    const header = !!row[0].querySelector('.d2h-info'), hide = !header && !near.has(r) && !expanded[i].has(number(row));
+    const header = !!row[0].querySelector('.d2h-info'), hide = !header && !near.has(r) && !f.expanded.has(number(row));
     row.forEach(e => e.hidden = header || hide);
     if (!hide) return;
     if (gaps.at(-1)?.at(-1) == r - 1) gaps.at(-1).push(r); else gaps.push([r]);
   });
   for (const gap of gaps) {
-    const line = rows[gap[0]][0].parentNode.insertBefore(document.createElement('tr'), rows[gap[0]][0]);
+    const line = document.createElement('tr');
     line.className = 'fold';
-    const box = line.appendChild(document.createElement('td')).appendChild(document.createElement('div'));
-    line.firstChild.colSpan = 2;
-    const button = (text, title, shown) => {
-      const b = box.appendChild(document.createElement('button'));
-      b.textContent = text;
+    rows[gap[0]][0].before(line);
+    line.id = `${f.path}:hidden:${number(rows[gap[0]])}-${number(rows[gap.at(-1)])}`;
+    line.title = plural(gap.length, 'hidden line');
+    const gutter = make(line, 'td');
+    // The header of the hunk below, if any.
+    const below = rows[gap.at(-1) + 1];
+    make(line, 'td').textContent = below ? f.hunks.find(h => h.start >= number(below))?.text ?? '' : '';
+    const button = (name, title, shown) => {
+      const b = make(gutter, 'button', '', icon(name));
       b.title = title;
       b.onclick = () => {
         for (const r of shown) {
-          expanded[i].add(number(rows[r]));
-          hunks[i].push(rows[r].at(-1).querySelector('.d2h-code-line-ctn').textContent);
+          f.expanded.add(number(rows[r]));
+          f.lines.push(rows[r].at(-1).querySelector('.d2h-code-line-ctn').textContent);
         }
-        fold(file, i);
+        fold(f);
         filter();
       };
     };
-    if (gap.length <= STEP) button(`↕ ${gap.length}`, 'Expand all', gap);
+    if (gap.length <= STEP) button('expand', `Expand ${plural(gap.length, 'line')}`, gap);
     else {
-      if (gap[0] > changes[0]) button(`↓ ${STEP}`, 'Expand down', gap.slice(0, STEP));
-      if (gap[0] < changes.at(-1)) button(`↑ ${STEP}`, 'Expand up', gap.slice(-STEP));
+      if (gap[0] > changes[0]) button('expand-down', `Expand ${STEP} lines down`, gap.slice(0, STEP));
+      if (gap[0] < changes.at(-1)) button('expand-up', `Expand ${STEP} lines up`, gap.slice(-STEP));
     }
-    box.append(`${gap.length} hidden line${gap.length == 1 ? '' : 's'}`);
   }
 }
-function stats() {
-  const sum = c => [...d.querySelectorAll(`.d2h-file-list .${c}`)].reduce((n, e) => n + Math.abs(e.textContent), 0);
-  $('stats').innerHTML = `${hunks.length} file${hunks.length == 1 ? '' : 's'} changed
-    <span class=added>+${sum('d2h-lines-added')}</span> <span class=deleted>-${sum('d2h-lines-deleted')}</span>`;
-  const found = files.filter(f => f.full).length;
-  if (base) $('stats').append(` on ${base}`);
-  if (found && found < files.length) $('stats').append(`, ${found}/${files.length} can expand`);
+// Character highlights only help if most of the line stays the same.
+function calm(f) {
+  for (const line of f.box.querySelectorAll('.d2h-code-line-ctn')) {
+    const parts = [...line.querySelectorAll('ins, del')];
+    const changed = parts.reduce((n, e) => n + e.textContent.length, 0);
+    if (changed > line.textContent.length / 2) parts.forEach(e => e.replaceWith(...e.childNodes));
+    line.normalize();
+  }
 }
-const repo = files.every(f => f.full);
-$('mode').textContent = repo ? 'Repo mode' : 'Patch mode';
-$('mode').title = repo ? 'Git has all files, so they can expand' : 'Git does not have all files, so some cannot expand';
-$('mode').classList.toggle('repo', repo);
+// Say what each block is, so that a comment on it (Claude can attach them to any element) says where it is.
+// Lines are `path:new:12`, or `path:old:12` if only the old version has it.
+function label(f) {
+  f.box.id = f.path;
+  const isSplit = !!f.box.querySelector('.d2h-files-diff');
+  f.box.querySelectorAll('.d2h-diff-tbody').forEach((table, side) => {
+    for (const row of table.rows) {
+      const [first, last] = [...row.querySelectorAll('.line-num1, .line-num2, .d2h-code-side-linenumber')].map(e => +e.textContent);
+      const version = isSplit ? ['old', 'new'][side] : last ? 'new' : 'old', number = last || first;
+      if (number) row.id = `${f.path}:${version}:${number}`;
+    }
+  });
+}
+function toggle(f, closed) {
+  f.closed = closed;
+  f.box.classList.toggle('closed', closed);
+}
+// Replace the header from diff2html. Needs `name`.
+function header(f) {
+  const head = f.box.querySelector('.d2h-file-header');
+  head.innerHTML = `<button class=toggle title="Show or hide the file">${icon('chevron-down')}</button>
+    <div class=path><span class=d2h-file-name></span>${f.isDeleted ? '<small>deleted</small>' : ''
+    }<button title="Copy path">${icon('copy-to-clipboard')}</button></div>${counts(f)}`;
+  const [toggler, copier] = head.querySelectorAll('button');
+  toggler.onclick = () => toggle(f, !f.closed);
+  copier.onclick = () => copy(copier, f.path);
+  for (const [text, kind] of f.parts) {
+    const part = make(head.querySelector('.d2h-file-name'), 'span', kind);
+    // Can wrap after each folder.
+    for (const folder of text.split(/(?<=\/)/)) part.append(folder, document.createElement('wbr'));
+  }
+}
+// Diff2html writes renames as `a/{old -> new}/b`, with a unicode arrow.
+function names(f) {
+  const name = f.box.querySelector('.d2h-file-name').textContent.trim();
+  const [, before, old, now, after] = name.match(/^(.*?)\{?([^{}]*) \u2192 ([^{}]*)\}?(.*)$/) ?? [];
+  const isRenamed = now != null;
+  f.path = isRenamed ? (before + now + after).replace('//', '/') : name;
+  f.parts = isRenamed ? [[before, ''], [old, 'old'], [' \u2192 ', ''], [now, 'new'], [after, '']] : [[name, f.isNew ? 'new' : '']];
+  f.name = f.parts.map(([text]) => text).join('');
+}
 function draw() {
+  $('menu').hidden = !wide.matches;
   new Diff2HtmlUI(d, files.map(f => f.full ?? f.diff).join(''), {
-    outputFormat: on('split') ? 'side-by-side' : 'line-by-line', fileListStartVisible: true,
-    colorScheme: 'dark', matching: 'lines', highlight: false
+    outputFormat: on('split') && wide.matches && !phone.matches ? 'side-by-side' : 'line-by-line', drawFileList: false,
+    fileContentToggle: false, stickyFileHeaders: false, colorScheme: 'dark', matching: 'lines', highlight: false
   }).draw();
-  stats();
-  d.querySelectorAll('.d2h-file-wrapper').forEach((file, i) => { if (files[i].full) fold(file, i); });
+  const boxes = d.querySelectorAll('.d2h-file-wrapper');
+  files.forEach((f, i) => {
+    f.box = boxes[i];
+    names(f);
+    header(f);
+    toggle(f, f.closed);
+    calm(f);
+    label(f);
+    // Line numbers are only as wide as the longest one.
+    const numbers = [...f.box.querySelectorAll('.line-num1, .line-num2, .d2h-code-side-linenumber')];
+    f.box.style.setProperty('--digits', numbers.reduce((n, e) => Math.max(n, e.textContent.trim().length), 2));
+    if (f.full) fold(f);
+  });
+  if (!tree.firstChild) browse();
   filter();
   color();
 }
-function step(by) {
-  const shown = matches.filter(m => m[0].getClientRects().length);  // Not in collapsed files.
-  if (!shown.length) return;
-  current?.forEach(m => m.classList.remove('current'));
-  const i = shown.indexOf(current);
-  current = shown.at(i < 0 ? Math.min(by, 0) : (i + by) % shown.length);
-  current.forEach(m => m.classList.add('current'));
-  current[0].scrollIntoView({block: 'center', inline: 'nearest'});
+
+// File browser ====
+
+// File icons, same set as GitLab. Without network (or as an artifact in Claude), the plain icon stays.
+const material = 'https://cdn.jsdelivr.net/npm/material-icon-theme@5.42.0/';
+const icons = fetch(material + 'dist/material-icons.json').then(r => r.json()).catch(() => null);
+async function fileIcon(plain, name) {
+  const theme = await icons;
+  const exts = name.split('.').slice(1).map((_, n, all) => all.slice(n).join('.'));  // `a.b.c` has `b.c` and `c`.
+  const found = theme?.fileNames[name] ?? exts.map(e => theme?.fileExtensions[e] ?? theme?.languageIds[e]).find(Boolean);
+  if (!found) return;
+  const image = new Image();
+  image.className = 'i';
+  image.onload = () => plain.replaceWith(image);
+  image.src = `${material}icons/${theme.iconDefinitions[found].iconPath.split('/').at(-1)}`;
 }
-q.addEventListener('input', filter);
-q.addEventListener('keydown', e => { if (e.key == 'Enter') step(e.shiftKey ? -1 : 1); });
-// Links with a hash navigate away inside iframes, so scroll instead.
-d.addEventListener('click', e => {
-  const row = e.target.closest('.d2h-file-list > li');
-  if (!row) return;
-  e.preventDefault();
-  $(row.querySelector('a').getAttribute('href').slice(1)).scrollIntoView();
-});
-for (const b of $('bar').querySelectorAll('button'))
-  b.onclick = () => { b.ariaPressed = !on(b.id); filter(); };
-$('wrap').onclick = () => { $('wrap').ariaPressed = !on('wrap'); };  // The rest is css.
-// The trailer is from pbpaste_check, as pasting can drop the last newline.
-const patch = diff.replace(/\n*$/, '\n-- \nend of patch\n');
-$('copy').onclick = async () => {
-  let ok = true;
-  try { await navigator.clipboard.writeText(patch); } catch {
-    // Not allowed in some iframes.
-    const area = document.body.appendChild(document.createElement('textarea'));
-    area.value = patch;
-    area.select();
-    ok = document.execCommand('copy');
-    area.remove();
+function leaf(list, f) {
+  const name = f.path.split('/').at(-1);
+  const change = f.isNew ? `<span class=added>${icon('file-addition')}</span>`
+    : f.isDeleted ? `<span class=deleted>${icon('file-deletion')}</span>` : '';
+  f.row = make(list, 'li', 'file',
+    `<button>${icon('doc-code')}<span class=name><span></span><span></span></span>${counts(f)}${change}</button>`);
+  f.row.title = f.path;
+  const [start, end] = f.row.querySelectorAll('.name span');
+  start.textContent = name.slice(0, -10);
+  end.textContent = name.slice(-10);
+  fileIcon(f.row.querySelector('.i'), name.toLowerCase());
+  f.row.firstChild.onclick = () => {
+    tree.querySelector('.active')?.classList.remove('active');
+    f.row.classList.add('active');
+    if (phone.matches) show(false);
+    f.box.scrollIntoView();
+  };
+}
+// Each entry is a file, and the folders it is in, from `parent` on.
+function branch(parent, entries) {
+  const list = make(parent, 'ul');
+  for (const [key, group] of Map.groupBy(entries, e => e.folders[0] ?? e.f))
+    if (key == group[0].f) leaf(list, key); else folder(list, key, group);
+}
+function folder(list, name, entries) {
+  const inside = entries.map(({f, folders}) => ({f, folders: folders.slice(1)}));
+  const next = inside[0].folders[0];
+  // Folders with only 1 folder inside merge.
+  if (next && inside.every(e => e.folders[0] == next)) return folder(list, `${name}/${next}`, inside);
+  const li = make(list, 'li', 'folder', `<details open><summary>${icon('folder')}${icon('folder-open')}<span></span></summary></details>`);
+  li.querySelector('span').textContent = name;
+  branch(li.firstChild, inside);
+}
+// In the order of the diff, so a folder can show more than once, like GitLab.
+function flat(parent, entries) {
+  const list = make(parent, 'ul');
+  let last, files;
+  for (const {f, folders} of entries) {
+    const name = folders.join('/') + '/';
+    if (name != last) {
+      const li = make(list, 'li', 'list');
+      make(li, 'div').textContent = last = name;
+      files = make(li, 'ul');
+    }
+    leaf(files, f);
   }
-  $('copy').textContent = ok ? 'Copied' : 'Failed';
-  setTimeout(() => $('copy').textContent = 'Copy patch', 1500);
+}
+function browse() {
+  tree.replaceChildren();
+  (on('nested') ? branch : flat)(tree, files.map(f => ({f, folders: f.path.split('/').slice(0, -1)})));
+}
+function show(visible) {
+  document.body.classList.toggle('files', visible);
+  $('browse').ariaPressed = document.body.classList.contains('files');
+}
+choose(['list', 'nested'], () => { browse(); filter(); });
+$('browse').onclick = $('close').onclick = () => show();
+document.addEventListener('keydown', e => {
+  if (e.key == 'f' && !e.ctrlKey && !e.metaKey && !e.altKey && e.target != q) show();
+});
+$('resize').onpointerdown = e => {
+  $('resize').setPointerCapture(e.pointerId);
+  const left = $('files').getBoundingClientRect().left;
+  $('resize').onpointermove = e => $('files').style.width = `${Math.min(Math.max(e.clientX - left, 180), innerWidth / 2)}px`;
 };
-function view(id) {
-  for (const b of $('view').children) b.ariaPressed = b.id == id;
+$('resize').onlostpointercapture = () => $('resize').onpointermove = null;
+
+// Toolbar ====
+
+const canExpand = files.filter(f => f.full).length, repo = canExpand == files.length;
+$('mode').textContent = repo ? 'Repo mode' : 'Patch mode';
+$('mode').title = repo ? 'Git has all files, so they can expand' : 'Git does not have all files, so some cannot expand';
+$('mode').classList.toggle('repo', repo);
+$('base').textContent = [base && `on ${base}`, canExpand && !repo && `${canExpand}/${files.length} can expand`].filter(Boolean).join(', ');
+const sum = key => files.reduce((n, f) => n + f[key], 0);
+$('stats').innerHTML = icon('doc-code') + plural(files.length, 'file') + counts({added: sum('added'), deleted: sum('deleted')});
+// The trailer is from pbpaste_check, as pasting can drop the last newline.
+const patch = files.map(f => f.diff).join('').replace(/\n*$/, '\n-- \nend of patch\n');
+$('copy').onclick = () => copy($('copy'), patch);
+$('expand').onclick = () => files.forEach(f => toggle(f, false));
+$('collapse').onclick = () => files.forEach(f => toggle(f, true));
+choose(['split', 'unified'], () => { $('menu').open = false; draw(); });
+document.addEventListener('click', e => {
+  if (!$('menu').contains(e.target)) $('menu').open = false;
+  if (phone.matches && !e.target.closest('#files, #browse')) show(false);  // Outside of the drawer.
+});
+
+// Start ====
+
+for (const e of document.querySelectorAll('[data-icon]'))
+  e.insertAdjacentHTML('afterbegin', e.dataset.icon.split(' ').map(icon).join(''));
+// Small screens, or a phone on its side. In an iframe, it is the size of the iframe.
+const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)');
+function layout() {
+  document.body.classList.toggle('phone', phone.matches);
+  show(!phone.matches);
   draw();
 }
-for (const b of $('view').children) b.onclick = () => { if (!on(b.id)) view(b.id); };
-view(innerWidth < innerHeight ? 'unified' : 'split');  // Only the default, as a phone keyboard changes the height.
+// Split only if width:height is at least 1.2:1.
+const wide = matchMedia('(min-aspect-ratio: 6/5)');
+phone.onchange = layout;
+wide.onchange = draw;
+layout();
 </script></body></html>
